@@ -1,6 +1,7 @@
 import asyncio
 import os
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Any
 
 
@@ -32,7 +33,17 @@ class SQLiteAdapter(DatabaseAdapter):
     """SQLite read-only adapter using aiosqlite."""
 
     def __init__(self, db_url: str) -> None:
-        self.db_url = db_url
+        # Strip sqlite:/// or sqlite:// prefix
+        raw_path = db_url.replace("sqlite:///", "").replace("sqlite://", "")
+        
+        # Resolve the filesystem path
+        db_path = Path(raw_path).expanduser().resolve()
+        
+        # Check if database file exists
+        if not db_path.exists():
+            raise FileNotFoundError(f"SQLite database not found: {db_path}")
+        
+        self.db_path = db_path
 
     async def get_schema(self) -> dict[str, Any]:
         if aiosqlite is None:
@@ -40,7 +51,7 @@ class SQLiteAdapter(DatabaseAdapter):
                 "aiosqlite is not installed. Install with: pip install aiosqlite")
 
         try:
-            conn = await aiosqlite.connect(self.db_url, uri=True)
+            conn = await aiosqlite.connect(f"file:{self.db_path.as_posix()}?mode=ro", uri=True)
             await conn.execute("PRAGMA foreign_keys=OFF")
 
             tables = []
@@ -90,7 +101,7 @@ class SQLiteAdapter(DatabaseAdapter):
                 "aiosqlite is not installed. Install with: pip install aiosqlite")
 
         try:
-            conn = await aiosqlite.connect(self.db_url, uri=True)
+            conn = await aiosqlite.connect(f"file:{self.db_path.as_posix()}?mode=ro", uri=True)
             await conn.execute("PRAGMA query_only=ON")
 
             cursor = await conn.execute(sql)

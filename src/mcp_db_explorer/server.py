@@ -3,8 +3,8 @@ from typing import Any
 
 from fastmcp import FastMCP, Client
 
-from .db import get_schema, execute_read_only
-from .guardrails import validate_read_only_sql, enforce_row_limit, format_rows_markdown
+from mcp_db_explorer.db import get_schema, execute_read_only
+from mcp_db_explorer.guardrails import validate_read_only_sql, enforce_row_limit, format_rows_markdown
 
 
 mcp = FastMCP(name="Read-Only DB Explorer")
