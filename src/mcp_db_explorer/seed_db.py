@@ -58,7 +58,7 @@ async def seed_database(db_path: str | Path = "sample_store.db") -> None:
         
         for i in range(15):
             await conn.execute("""
-                INSERT INTO customers (name, email, phone)
+                INSERT OR IGNORE INTO customers (name, email, phone)
                 VALUES (?, ?, ?)
             """, (customer_names[i], customer_emails[i], customer_phones[i]))
         
@@ -77,7 +77,7 @@ async def seed_database(db_path: str | Path = "sample_store.db") -> None:
         
         for name, desc, price, stock, category in product_data:
             await conn.execute("""
-                INSERT INTO products (name, description, price, stock, category)
+                INSERT OR IGNORE INTO products (name, description, price, stock, category)
                 VALUES (?, ?, ?, ?, ?)
             """, (name, desc, price, stock, category))
         
@@ -87,9 +87,11 @@ async def seed_database(db_path: str | Path = "sample_store.db") -> None:
             quantity = (i % 5) + 1
             
             await conn.execute("""
-                INSERT INTO orders (customer_id, product_id, quantity)
+                INSERT OR IGNORE INTO orders (customer_id, product_id, quantity)
                 VALUES (?, ?, ?)
             """, (customer_id, product_id, quantity))
+        
+        await conn.commit()
 
 
 def main() -> None:
@@ -101,6 +103,23 @@ def main() -> None:
     print(f"Seeding database at: {db_path}")
     asyncio.run(seed_database(db_path))
     print("Database seeded successfully!")
+
+
+async def verify_seeded_data(conn) -> None:
+    """Verify that all tables have non-zero row counts after seeding."""
+    async with conn.execute("SELECT COUNT(*) FROM customers") as cursor:
+        customer_count = (await cursor.fetchone())[0]
+    
+    async with conn.execute("SELECT COUNT(*) FROM products") as cursor:
+        product_count = (await cursor.fetchone())[0]
+    
+    async with conn.execute("SELECT COUNT(*) FROM orders") as cursor:
+        order_count = (await cursor.fetchone())[0]
+    
+    print(f"Verification - customers: {customer_count}, products: {product_count}, orders: {order_count}")
+    
+    if customer_count == 0 or product_count == 0 or order_count == 0:
+        raise RuntimeError("Seeding verification failed: some tables have zero rows")
 
 
 if __name__ == "__main__":
